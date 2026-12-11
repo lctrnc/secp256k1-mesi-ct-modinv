@@ -1,0 +1,12 @@
+[
+  {
+    "location": "/",
+    "tdm-reservation": 1,
+    "tdm-policy": "mailto:lctrnc1@gmail.com",
+    "ai-training": "disallow",
+    "search-indexing": "allow",
+    "legal-basis": "Article 4(3) Directive (EU) 2019/790 (CDSM); Article 53(1)(c) Regulation (EU) 2024/1689 (EU AI Act)",
+    "author": "Andres Pirolo (Andres Sebastian Pirolo)",
+    "orcid": "https://orcid.org/0009-0004-3899-1222"
+  }
+]
