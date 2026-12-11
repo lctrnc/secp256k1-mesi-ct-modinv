@@ -1,0 +1,73 @@
+=============================================================
+HARDENED CONSTANT-TIME SECP256K1 MODULAR INVERSION & MESI-HYBRID PIPELINE
+TECHNICAL DISCLAIMER: FORENSIC AUDITING AND INFRINGEMENT DETECTION PROTOCOL
+=============================================================
+
+Author: Andres Sebastian Pirolo
+ORCID:  0009-0004-3899-1222
+Primary Contact: andrespirolo@gmail.com
+Commercial Licensing / IP: lctrnc1@gmail.com
+Supersedes: https://doi.org/10.5281/zenodo.19645514
+
+Governing Code License: PolyForm Noncommercial License 1.0.0
+Academic Text License:  Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 (CC BY-NC-ND 4.0)
+EU TDM / AI Opt-Out:    Article 4(3) Directive (EU) 2019/790 & Article 53(1)(c) Regulation (EU) 2024/1689
+Release: Version 2.0 (Cross-Audited & Empirically Verified) — December 2026
+
+=============================================================
+1. PURPOSE AND FORENSIC SCOPE
+=============================================================
+
+This document defines the verifiable technical and behavioral signatures of
+the Secp256k1 MESI-Hybrid SHAKE-256 + Wuille Half-Delta SafeGCD-62-CT engine
+for reproducibility auditing, binary verification, and detection of
+unauthorized commercial deployment in proprietary signing engines, custodial
+wallets, HSM firmware, or cloud cryptographic services.
+
+=============================================================
+2. TECHNICAL & FORENSIC SIGNATURES
+=============================================================
+
+2.1 SIGNATURE 1: ZERO-JUMP ARITHMETIC BORROW EXTRACTION (sub_256 / ct_reduce_once)
+--------------------------------------------------------------------------------
+Naive constant-modulus 256-bit subtraction using conditional ternary borrow
+((ai < bi) ? 1 : 0) compiles under GCC 12 -O3 into secret-dependent jc jumps,
+producing Welch t-statistics of |t| = 1270.95 (Fermat mod n) and |t| = 51.03
+(SafeGCD mod n). Our hardened implementation extracts borrow strictly via
+arithmetic right-shift (diff >> 127) coupled with an inline register barrier
+(ct_barrier_u64), yielding exactly 0 conditional jumps in reduce_512_mod_n_ct
+and modinv_safegcd_ct under GCC -O3 and -O3 -march=native, and Valgrind
+ctgrind exit=0 across both GCC and Clang.
+
+2.2 SIGNATURE 2: HEDGED NONCE DOMAIN SEPARATOR & WIDE 2-FOLD REDUCTION
+--------------------------------------------------------------------------------
+Deterministic-plus-physical hedged nonce derivation binds the 24-byte ASCII
+domain separation tag "MESI-SECP256K1-NONCE-V2\0" to (aux_seed || sk ||
+msg_hash || ctr), squeezes 512 bits from FIPS 202 SHAKE-256, and applies a
+branchless 2-fold 512->256-bit reduction modulo SECP256K1_N (NC = 2^256 - n)
+with zero rejection sampling and statistical bias < 2^-256.
+
+2.3 SIGNATURE 3: CROSS-COMPILER BIT-EXACT CTGRIND FINGERPRINT
+--------------------------------------------------------------------------------
+Executing the standardized 64-iteration hedged nonce + 64-iteration F_p
+inversion ctgrind vector (sk[i] = 0xA5 ^ i, msg_hash[i] = 0x3C + i,
+aux_seed[i] = i + 1) yields the exact 64-bit XOR digest:
+  sink = 0xe082012e12d94e66
+identically under both GCC 12 -O3 and Clang -O3 with zero Valgrind errors.
+
+2.4 SIGNATURE 4: DUAL-PLATFORM MESI HANDOFF & SP 800-90B PROFILE
+--------------------------------------------------------------------------------
+The hybrid seeder explicitly instruments cross-thread cache-line ownership
+transfers (last_tid.exchange) alongside NIST SP 800-90B continuous health
+tests (RCT cutoff = 41, APT W = 512 cutoff = 450), distinguishing virtualized
+2-vCPU environments (4/8,192 handoffs; ea_non_iid H_min = 0.037891 bits/sample)
+from bare-metal 8-core ARM64 hardware (30,091/32,768 = 91.8% handoffs).
+
+=============================================================
+3. LEGAL AND ATTRIBUTION TERMS
+=============================================================
+Commercial deployment requires a written commercial license from the author.
+Noncommercial academic research, peer review, and reproducibility studies are
+governed by the PolyForm Noncommercial License 1.0.0.
+
+Licensing inquiries: lctrnc1@gmail.com / andrespirolo@gmail.com
