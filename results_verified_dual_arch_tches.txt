@@ -1,0 +1,83 @@
+==========================================================================
+FROZEN VERIFICATION & AUDIT LOGS (December 11, 2026)
+Andres Sebastian Pirolo (ORCID: 0009-0004-3899-1222)
+==========================================================================
+
+[A] LEGACY APRIL 2026 CODE AUDIT (bc7_modinv.cxx, doi:10.5281/zenodo.19645514)
+    Edge cases (x=1,2,3,7,0x123456789abcdef): 1/5 PASS (only x=1 passed; x=2 FAILED)
+    Random 1,000 inputs in [1, p-1]:          0/1000 PASS (0.00%)
+
+[B] COMPILER-INDUCED SIDE-CHANNEL DISCOVERY (GCC 12.2 -O3, x86-64 EPYC)
+    BEFORE FIX (borrow = (ai < bi) ? 1 : 0):
+      mul_mod_n: 3 jumps (jc .L446, jc .L444)
+      Fermat-CT (mod n) dudect max|t| = 1270.95 (FAIL)
+      SafeGCD-62-CT (mod n) dudect max|t| = 51.03 (FAIL)
+    AFTER FIX (borrow = ct_barrier_u64(static_cast<u64>(diff >> 127))):
+      reduce_512_mod_n_ct: 0 jumps (-O2, -O3, -O3 -march=native)
+      modinv_safegcd_ct:   0 jumps (-O3, -O3 -march=native)
+      Fermat-CT (mod n) dudect max|t| = 0.29 (PASS)
+      SafeGCD-62-CT (mod n) dudect max|t| = 0.89 (PASS)
+
+[C] 1-THREAD HEAD-TO-HEAD BENCHMARK (Google Colab x86-64, GCC -O3 -march=native, N=50,000)
+    Ours SafeGCD-62-CT (mod p)        : 259,555 inv/s |  3.853 us/inv
+    libsecp256k1 modinv64 (mod p)     : 266,413 inv/s |  3.754 us/inv
+    OpenSSL BN_mod_inverse CT (mod p) :  24,860 inv/s | 40.226 us/inv
+    Ours SafeGCD-62-CT (mod n)        : 291,114 inv/s |  3.435 us/inv
+    libsecp256k1 modinv64 (mod n)     : 266,595 inv/s |  3.751 us/inv
+
+[D] VALGRIND / CTGRIND FORMAL TAINT-TRACKING PROOF (Google Colab, -O3)
+    g++ -O3     : Valgrind exit=0 -> PASS (0 secret branches/addrs, sink=e082012e12d94e66)
+    clang++ -O3 : Valgrind exit=0 -> PASS (0 secret branches/addrs, sink=e082012e12d94e66)
+
+[E] NIST SP 800-90B MIN-ENTROPY AUDIT (ea_non_iid, 1,000,000 MESI deltas, Colab VM)
+    H_original  = 0.037891 bits / 8-bit sample
+    H_bitstring = 0.005164 bits / bit
+    min(H_original, 8 * H_bitstring) = 0.037891
+
+[F] END-TO-END HEDGED PIPELINE v2.0 (secp256k1_mesi_ecdsa_inv.cpp)
+    x86-64 (EPYC VM, 2T, GCC 12.2 -O3):
+      SHAKE-256 KATs: 6/6 PASS | SafeGCD convergence: 9/10 (<=558 divsteps)
+      MESI handoffs: 4 / 8,192 | RCT_max=14 (PASS) | APT_max=328/512 (PASS)
+      End-to-end exactness: 20,000/20,000 (100%)
+      Throughput: 426,835/s (1T, 2.343 us) | 848,333/s (2T)
+      dudect (N=20k, b=4, 1k perms): Fixed-vs-Rand max|t|=0.84 (p=0.6084), Null=1.33 (p=0.1978)
+    ARM64 (Cxxdroid AArch64, 8T, cntfrq_el0=19.200 MHz / 52.08 ns):
+      SHAKE-256 KATs: 6/6 PASS | SafeGCD convergence: 9/10 (<=558 divsteps)
+      MESI handoffs: 30,091 / 32,768 (91.8%) | RCT_max=25 (PASS) | APT_max=322/512 (PASS)
+      End-to-end exactness: 20,000/20,000 (100%)
+      Throughput: 646,713/s (1T, 1.546 us) | 2,948,086/s (8T)
+      dudect (N=20k, b=4, 1k perms): Fixed-vs-Rand max|t|=0.84 (p=0.9700), Null=2.20 (p=0.0799)
+
+
+==============================================================================
+[6] BARE-METAL 8-CORE ARM64 NIST SP 800-90B ABLATION (K=1 vs K=64 BATCHED)
+==============================================================================
+Device: Bare-metal 8-core ARM64 (AArch64, cntfrq_el0 = 19.200 MHz, 52.08 ns/tick)
+Evaluator: Official NIST SP 800-90B ea_non_iid (-i -a -v, 1,000,000 raw 8-bit samples)
+
+(A) Naive single-handoff MESI (K=1, mesi_arm64_1M.bin):
+    SHA-256         : 4f89feb3b0b5741d46f4bc399ee315562950849787a8418a9189423bee857a11
+    Handoffs        : 959,848 / 1,000,000 (95.98%) in 49.59 ms
+    Distinct symbols: 176 / 256 | Mode: 0x00 (683,053 = 68.31%, 52.08 ns quantization floor)
+    MCV (8-bit)     : 0.547401 | Collision (1-bit): 0.058293 | Markov (1-bit): 0.064961
+    H_original      : 0.008471 bits / 8-bit sample (H_bitstring = 0.001059)
+
+(B) Batched MESI (K=64 handoffs/sample, mesi_arm64_k64_1M.bin):
+    SHA-256         : d812ddd0fa2961e1270c8b24f65dbeced74e00c2460136538dd9c1c00aade73c
+    Distinct symbols: 256 / 256 (full byte range)
+    Mode            : 141 (9,998 = 1.00% — 68.3x reduction in peak bias)
+    MCV (8-bit)     : 6.607632 | MCV (1-bit): 0.994692 (P_0=0.4986, P_1=0.5014)
+    Collision (1-b) : 1.000000 | Markov (1-bit): 0.996103 | Compression (1-b): 0.529830
+    MultiMCW (8-bit): 5.306231 | LZ78Y (8-bit): 3.301735 | MultiMMC (8-bit): 1.625181
+    T-Tuple (8-bit) : 0.395801 | LRS (8-bit): 0.300199
+    H_original      : 0.300199 bits / 8-bit sample (35.4x gain over K=1, 7.9x over 2-vCPU VM)
+    H_bitstring     : 0.040613 bits / bit -> min(H_original, 8*H_bitstring) = 0.300199
+    Conditioning    : 4,096 batched samples yield ~1,229.6 conservative bits (>2.4x NIST 512-bit
+                      2x full-entropy threshold for 256-bit SHAKE-256 root seed).
+
+(C) v2.1 Pipeline Verification (x86-64 2-vCPU VM, GCC 12.2 -O3, K=64 batched, 4096 samples):
+    SHAKE-256 KATs  : 6/6 PASS | SafeGCD convergence: 9/10 (<=558 divsteps)
+    MESI-K64 seeder : 4096 batched deltas in 4.69 ms | handoffs=35,828 | RCT=24 (PASS) | APT=395/512 (PASS)
+    End-to-end      : 20,000/20,000 PASS (100.00% exact)
+    Throughput      : 426,301/s (1T, 2.346 us/op) | 804,523/s (2T)
+    dudect          : Fixed-vs-Rand max|t|=0.86 (p=0.3826 PASS) | Null max|t|=1.23 (p=0.2677 PASS)
