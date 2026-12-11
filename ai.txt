@@ -1,0 +1,7 @@
+# Explicit No-AI-Training / EU TDM Opt-Out (Directive (EU) 2019/790 Art. 4(3) & EU AI Act Art. 53(1)(c))
+# Author: Andres Sebastian Pirolo (ORCID: 0009-0004-3899-1222) | lctrnc1@gmail.com
+User-agent: *
+Disallow: /
+TDM-Reservation: 1
+AI-Training: disallow
+Search-Indexing: allow
